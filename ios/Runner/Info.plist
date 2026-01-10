@@ -27,7 +27,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>We need camera access to capture photos and documents for your records.</string>
+	<string>We need camera access to capture photos and documents for capturing details.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>We need access to save photos to your gallery.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

@@ -27,6 +27,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _isLoading = true;
   String? _errorMessage;
   bool _isDeactivating = false;
+  bool _isUnauthorized = false; // Track if error is 401 unauthorized
 
   @override
   void initState() {
@@ -39,6 +40,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _isUnauthorized = false;
     });
 
     try {
@@ -51,6 +53,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
         int statusCode = response[0];
         dynamic responseBody = response[1];
 
+        // Check for 401 Unauthorized error
+        if (statusCode == 401) {
+          print('🔒 [SETTINGS] Unauthorized (401) - Token invalid or user no longer exists');
+          String errorMsg = 'Your session has expired. Please log in again.';
+          
+          // Check for specific error message
+          if (responseBody != null && responseBody is Map) {
+            final errorText = responseBody['error']?.toString() ?? 
+                             responseBody['message']?.toString() ?? '';
+            if (errorText.toLowerCase().contains('user belonging to this token') ||
+                errorText.toLowerCase().contains('no longer exists')) {
+              errorMsg = 'Your account is no longer available. Please log in again.';
+            }
+          }
+          
+          setState(() {
+            _errorMessage = errorMsg;
+            _isUnauthorized = true;
+            _isLoading = false;
+          });
+          return;
+        }
+
         if (statusCode == 200 && responseBody != null) {
           print('✅ [SETTINGS] API Status: $statusCode');
           if (responseBody is Map<String, dynamic>) {
@@ -60,6 +85,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               setState(() {
                 _userData = responseBody['data'] as Map<String, dynamic>;
                 _isLoading = false;
+                _isUnauthorized = false;
               });
               print('✅ [SETTINGS] User data loaded successfully');
               return;
@@ -68,6 +94,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               setState(() {
                 _userData = responseBody;
                 _isLoading = false;
+                _isUnauthorized = false;
               });
               print('✅ [SETTINGS] User data loaded successfully');
               return;
@@ -81,12 +108,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       setState(() {
         _errorMessage = 'Failed to load user details';
         _isLoading = false;
+        _isUnauthorized = false;
       });
     } catch (e) {
       print('❌ [SETTINGS] Error: $e');
       setState(() {
         _errorMessage = 'Error: ${e.toString()}';
         _isLoading = false;
+        _isUnauthorized = false;
       });
     }
   }
@@ -264,22 +293,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           color: AppTheme.errorColor,
                         ),
                         const SizedBox(height: 16),
-                        Text(
-                          _errorMessage!,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            color: AppTheme.textSecondary,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                          child: Text(
+                            _errorMessage!,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              color: AppTheme.textSecondary,
+                            ),
+                            textAlign: TextAlign.center,
                           ),
-                          textAlign: TextAlign.center,
                         ),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: _fetchUserDetails,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.primaryBlue,
+                        const SizedBox(height: 24),
+                        // Show Logout button for 401 errors, Retry for other errors
+                        if (_isUnauthorized)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 32),
+                            child: LogoutButton(
+                              onPressed: () => _handleLogout(context),
+                            ),
+                          )
+                        else
+                          ElevatedButton(
+                            onPressed: _fetchUserDetails,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.primaryBlue,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 32,
+                                vertical: 12,
+                              ),
+                            ),
+                            child: const Text('Retry'),
                           ),
-                          child: const Text('Retry'),
-                        ),
                       ],
                     ),
                   )
